@@ -1,0 +1,51 @@
+mod db;
+mod error;
+mod handlers;
+mod models;
+
+use axum::{
+    routing::{get, post},
+    Router,
+};
+use handlers::{master, transfers};
+use std::env;
+
+#[tokio::main]
+async fn main() {
+    dotenvy::dotenv().ok();
+
+    let database_url =
+        env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite:inventory.db".to_string());
+    let server_addr =
+        env::var("SERVER_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".to_string());
+
+    let pool = db::init_pool(&database_url)
+        .await
+        .expect("Failed to initialize SQLite database pool");
+
+    let app = Router::new()
+        // Master routes (tr_)
+        .route("/divisions", get(master::list_divisions).post(master::create_division))
+        .route("/users", get(master::list_users).post(master::create_user))
+        .route("/items", get(master::list_items).post(master::create_item))
+        // Transaction routes (ttm_ & ttd_)
+        .route("/transfers", get(transfers::list_transfers))
+        .route("/transfers/{id}", get(transfers::get_transfer))
+        .route("/transfers/stock-in", post(transfers::stock_in))
+        .route("/transfers/send", post(transfers::send_transfer))
+        .route("/transfers/{id}/receive", post(transfers::receive_transfer))
+        .route("/transfers/{id}/cancel", post(transfers::cancel_transfer))
+        .route("/transfers/consume", post(transfers::consume_items))
+        // Stock & Movement audit routes (tt_)
+        .route("/inventory", get(master::get_inventory))
+        .route("/movements", get(master::get_movements))
+        .with_state(pool);
+
+    println!("Office Inventory API listening on http://{}", server_addr);
+
+    let listener = tokio::net::TcpListener::bind(&server_addr)
+        .await
+        .expect("Failed to bind server address");
+
+    axum::serve(listener, app).await.unwrap();
+}
