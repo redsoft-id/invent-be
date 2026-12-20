@@ -41,11 +41,28 @@ async fn main() {
         .route("/movements", get(master::get_movements))
         .with_state(pool);
 
-    println!("Office Inventory API listening on http://{}", server_addr);
-
     let listener = tokio::net::TcpListener::bind(&server_addr)
         .await
         .expect("Failed to bind server address");
+
+    println!("Office Inventory API listening on http://{}", server_addr);
+    println!("Available endpoints:");
+    for (method, path) in [
+        ("GET, POST", "/divisions"),
+        ("GET, POST", "/users"),
+        ("GET, POST", "/items"),
+        ("GET", "/transfers"),
+        ("GET", "/transfers/{id}"),
+        ("POST", "/transfers/stock-in"),
+        ("POST", "/transfers/send"),
+        ("POST", "/transfers/{id}/receive"),
+        ("POST", "/transfers/{id}/cancel"),
+        ("POST", "/transfers/consume"),
+        ("GET", "/inventory"),
+        ("GET", "/movements"),
+    ] {
+        println!("  {} {}", method, path);
+    }
 
     axum::serve(listener, app).await.unwrap();
 }

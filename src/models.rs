@@ -13,7 +13,7 @@ pub fn now_str() -> String {
 #[derive(Debug, Serialize, FromRow)]
 pub struct Division {
     pub division_id: i64,
-    pub division_code: String,
+    pub code: String,
     pub division_name: String,
     pub is_active: bool,
     pub created_by: String,
@@ -24,7 +24,7 @@ pub struct Division {
 
 #[derive(Debug, Deserialize)]
 pub struct CreateDivisionReq {
-    pub division_code: String,
+    pub code: String,
     pub division_name: String,
     pub created_by: String,
 }
@@ -53,7 +53,7 @@ pub struct CreateUserReq {
 #[derive(Debug, Serialize, FromRow)]
 pub struct Item {
     pub item_id: i64,
-    pub item_code: String,
+    pub sku: String,
     pub item_name: String,
     pub unit: String,
     pub is_active: bool,
@@ -65,7 +65,7 @@ pub struct Item {
 
 #[derive(Debug, Deserialize)]
 pub struct CreateItemReq {
-    pub item_code: String,
+    pub sku: String,
     pub item_name: String,
     pub unit: String,
     pub created_by: String,
@@ -184,10 +184,10 @@ pub struct InventoryFilter {
 pub struct InventoryView {
     pub inventory_id: i64,
     pub division_id: i64,
-    pub division_code: String,
+    pub code: String,
     pub division_name: String,
     pub item_id: i64,
-    pub item_code: String,
+    pub sku: String,
     pub item_name: String,
     pub unit: String,
     pub qty_on_hand: f64,
@@ -202,9 +202,9 @@ pub struct MovementView {
     pub transfer_no: String,
     pub transfer_detail_id: i64,
     pub division_id: i64,
-    pub division_code: String,
+    pub code: String,
     pub item_id: i64,
-    pub item_code: String,
+    pub sku: String,
     pub item_name: String,
     pub movement_type: String,
     pub qty_change: f64,

@@ -3,7 +3,7 @@ PRAGMA foreign_keys = ON;
 -- 1. Master Tables (tr_)
 CREATE TABLE IF NOT EXISTS tr_divisions (
     division_id   INTEGER PRIMARY KEY AUTOINCREMENT,
-    division_code VARCHAR(20)  NOT NULL UNIQUE,
+    code VARCHAR(20)  NOT NULL UNIQUE,
     division_name VARCHAR(100) NOT NULL,
     is_active     BOOLEAN      NOT NULL DEFAULT 1,
     created_by    VARCHAR(50)  NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS tr_users (
 
 CREATE TABLE IF NOT EXISTS tr_items (
     item_id    INTEGER PRIMARY KEY AUTOINCREMENT,
-    item_code  VARCHAR(50)  NOT NULL UNIQUE,
+    sku  VARCHAR(50)  NOT NULL UNIQUE,
     item_name  VARCHAR(150) NOT NULL,
     unit       VARCHAR(20)  NOT NULL,
     is_active  BOOLEAN      NOT NULL DEFAULT 1,

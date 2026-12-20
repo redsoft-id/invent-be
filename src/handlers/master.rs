@@ -31,10 +31,10 @@ pub async fn create_division(
 ) -> Result<(StatusCode, Json<Division>), AppError> {
     let now = now_str();
     let res = sqlx::query(
-        "INSERT INTO tr_divisions (division_code, division_name, is_active, created_by, created_at, updated_by, updated_at)
+        "INSERT INTO tr_divisions (code, division_name, is_active, created_by, created_at, updated_by, updated_at)
          VALUES (?, ?, 1, ?, ?, ?, ?)",
     )
-    .bind(&req.division_code)
+    .bind(&req.code)
     .bind(&req.division_name)
     .bind(&req.created_by)
     .bind(&now)
@@ -108,10 +108,10 @@ pub async fn create_item(
 ) -> Result<(StatusCode, Json<Item>), AppError> {
     let now = now_str();
     let res = sqlx::query(
-        "INSERT INTO tr_items (item_code, item_name, unit, is_active, created_by, created_at, updated_by, updated_at)
+        "INSERT INTO tr_items (sku, item_name, unit, is_active, created_by, created_at, updated_by, updated_at)
          VALUES (?, ?, ?, 1, ?, ?, ?, ?)",
     )
-    .bind(&req.item_code)
+    .bind(&req.sku)
     .bind(&req.item_name)
     .bind(&req.unit)
     .bind(&req.created_by)
@@ -139,13 +139,13 @@ pub async fn get_inventory(
         "SELECT
             inv.inventory_id,
             inv.division_id,
-            d.division_code,
+            d.code,
             d.division_name,
             inv.item_id,
-            i.item_code,
+            i.sku,
             i.item_name,
             i.unit,
-            inv.qty_on_hand,
+            CAST(inv.qty_on_hand AS REAL) AS qty_on_hand,
             inv.updated_by,
             inv.updated_at
          FROM tt_inventory inv
@@ -153,7 +153,7 @@ pub async fn get_inventory(
          JOIN tr_items i     ON i.item_id = inv.item_id
          WHERE (?1 IS NULL OR inv.division_id = ?1)
            AND (?2 IS NULL OR inv.item_id = ?2)
-         ORDER BY d.division_code, i.item_code",
+         ORDER BY d.code, i.sku",
     )
     .bind(filter.division_id)
     .bind(filter.item_id)
@@ -174,14 +174,14 @@ pub async fn get_movements(
             t.transfer_no,
             m.transfer_detail_id,
             m.division_id,
-            d.division_code,
+            d.code,
             m.item_id,
-            i.item_code,
+            i.sku,
             i.item_name,
             m.movement_type,
-            m.qty_change,
-            m.qty_before,
-            m.qty_after,
+            CAST(m.qty_change AS REAL) AS qty_change,
+            CAST(m.qty_before AS REAL) AS qty_before,
+            CAST(m.qty_after AS REAL) AS qty_after,
             m.created_by,
             m.created_at
          FROM tt_movement m

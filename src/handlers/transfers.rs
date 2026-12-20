@@ -34,7 +34,9 @@ async fn apply_stock_movement(
     now: &str,
 ) -> Result<(), AppError> {
     let existing = sqlx::query_as::<_, InvRow>(
-        "SELECT inventory_id, qty_on_hand FROM tt_inventory WHERE division_id = ? AND item_id = ?",
+        "SELECT inventory_id, CAST(qty_on_hand AS REAL) AS qty_on_hand
+         FROM tt_inventory
+         WHERE division_id = ? AND item_id = ?",
     )
     .bind(division_id)
     .bind(item_id)
@@ -131,7 +133,20 @@ async fn fetch_transfer_with_details(
     .await?;
 
     let items = sqlx::query_as::<_, TransferDetail>(
-        "SELECT * FROM ttd_transfers WHERE transfer_id = ? ORDER BY transfer_detail_id",
+        "SELECT
+            transfer_detail_id,
+            transfer_id,
+            item_id,
+            CAST(qty_sent AS REAL) AS qty_sent,
+            CAST(qty_received AS REAL) AS qty_received,
+            notes,
+            created_by,
+            created_at,
+            updated_by,
+            updated_at
+         FROM ttd_transfers
+         WHERE transfer_id = ?
+         ORDER BY transfer_detail_id",
     )
     .bind(transfer_id)
     .fetch_all(pool)
@@ -346,7 +361,19 @@ pub async fn receive_transfer(
 
     for line in &req.items {
         let detail = sqlx::query_as::<_, TransferDetail>(
-            "SELECT * FROM ttd_transfers WHERE transfer_detail_id = ? AND transfer_id = ?",
+            "SELECT
+                transfer_detail_id,
+                transfer_id,
+                item_id,
+                CAST(qty_sent AS REAL) AS qty_sent,
+                CAST(qty_received AS REAL) AS qty_received,
+                notes,
+                created_by,
+                created_at,
+                updated_by,
+                updated_at
+             FROM ttd_transfers
+             WHERE transfer_detail_id = ? AND transfer_id = ?",
         )
         .bind(line.transfer_detail_id)
         .bind(transfer_id)
@@ -505,7 +532,19 @@ pub async fn cancel_transfer(
         .ok_or_else(|| AppError::BadRequest("Missing from_division_id".into()))?;
 
     let details = sqlx::query_as::<_, TransferDetail>(
-        "SELECT * FROM ttd_transfers WHERE transfer_id = ?",
+        "SELECT
+            transfer_detail_id,
+            transfer_id,
+            item_id,
+            CAST(qty_sent AS REAL) AS qty_sent,
+            CAST(qty_received AS REAL) AS qty_received,
+            notes,
+            created_by,
+            created_at,
+            updated_by,
+            updated_at
+         FROM ttd_transfers
+         WHERE transfer_id = ?",
     )
     .bind(transfer_id)
     .fetch_all(&mut *tx)
