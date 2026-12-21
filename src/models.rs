@@ -14,7 +14,7 @@ pub fn now_str() -> String {
 pub struct Division {
     pub division_id: i64,
     pub code: String,
-    pub division_name: String,
+    pub name: String,
     pub is_active: bool,
     pub created_by: String,
     pub created_at: String,
@@ -22,10 +22,18 @@ pub struct Division {
     pub updated_at: String,
 }
 
+#[derive(Debug, Serialize, FromRow)]
+pub struct DivisionSummary {
+    pub division_id: i64,
+    pub code: String,
+    pub name: String,
+    pub is_active: bool,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct CreateDivisionReq {
     pub code: String,
-    pub division_name: String,
+    pub name: String,
     pub created_by: String,
 }
 
@@ -35,6 +43,30 @@ pub struct User {
     pub username: String,
     pub full_name: String,
     pub division_id: i64,
+    pub is_active: bool,
+    pub created_by: String,
+    pub created_at: String,
+    pub updated_by: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+pub struct UserSummary {
+    pub user_id: i64,
+    pub username: String,
+    pub full_name: String,
+    pub division_id: i64,
+    pub division_name: String,
+    pub is_active: bool,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+pub struct UserDetail {
+    pub user_id: i64,
+    pub username: String,
+    pub full_name: String,
+    pub division_id: i64,
+    pub division_name: String,
     pub is_active: bool,
     pub created_by: String,
     pub created_at: String,
@@ -61,6 +93,15 @@ pub struct Item {
     pub created_at: String,
     pub updated_by: String,
     pub updated_at: String,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+pub struct ItemSummary {
+    pub item_id: i64,
+    pub sku: String,
+    pub item_name: String,
+    pub unit: String,
+    pub is_active: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -185,7 +226,7 @@ pub struct InventoryView {
     pub inventory_id: i64,
     pub division_id: i64,
     pub code: String,
-    pub division_name: String,
+    pub name: String,
     pub item_id: i64,
     pub sku: String,
     pub item_name: String,

@@ -4,7 +4,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS tr_divisions (
     division_id   INTEGER PRIMARY KEY AUTOINCREMENT,
     code VARCHAR(20)  NOT NULL UNIQUE,
-    division_name VARCHAR(100) NOT NULL,
+    name VARCHAR(100) NOT NULL,
     is_active     BOOLEAN      NOT NULL DEFAULT 1,
     created_by    VARCHAR(50)  NOT NULL,
     created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,

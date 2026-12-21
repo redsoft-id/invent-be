@@ -26,8 +26,11 @@ async fn main() {
     let app = Router::new()
         // Master routes (tr_)
         .route("/divisions", get(master::list_divisions).post(master::create_division))
+        .route("/divisions/{id}", get(master::get_division))
         .route("/users", get(master::list_users).post(master::create_user))
+        .route("/users/{id}", get(master::get_user))
         .route("/items", get(master::list_items).post(master::create_item))
+        .route("/items/{id}", get(master::get_item))
         // Transaction routes (ttm_ & ttd_)
         .route("/transfers", get(transfers::list_transfers))
         .route("/transfers/{id}", get(transfers::get_transfer))
@@ -49,8 +52,11 @@ async fn main() {
     println!("Available endpoints:");
     for (method, path) in [
         ("GET, POST", "/divisions"),
+        ("GET", "/divisions/{id}"),
         ("GET, POST", "/users"),
+        ("GET", "/users/{id}"),
         ("GET, POST", "/items"),
+        ("GET", "/items/{id}"),
         ("GET", "/transfers"),
         ("GET", "/transfers/{id}"),
         ("POST", "/transfers/stock-in"),
