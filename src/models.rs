@@ -15,6 +15,7 @@ pub struct Division {
     pub division_id: i64,
     pub code: String,
     pub name: String,
+    pub is_central: bool,
     pub is_active: bool,
     pub created_by: String,
     pub created_at: String,
@@ -27,6 +28,7 @@ pub struct DivisionSummary {
     pub division_id: i64,
     pub code: String,
     pub name: String,
+    pub is_central: bool,
     pub is_active: bool,
 }
 
@@ -43,6 +45,7 @@ pub struct User {
     pub username: String,
     pub full_name: String,
     pub division_id: i64,
+    pub role: String,
     pub is_active: bool,
     pub created_by: String,
     pub created_at: String,
@@ -57,6 +60,7 @@ pub struct UserSummary {
     pub full_name: String,
     pub division_id: i64,
     pub division_name: String,
+    pub role: String,
     pub is_active: bool,
 }
 
@@ -67,6 +71,7 @@ pub struct UserDetail {
     pub full_name: String,
     pub division_id: i64,
     pub division_name: String,
+    pub role: String,
     pub is_active: bool,
     pub created_by: String,
     pub created_at: String,
@@ -79,6 +84,7 @@ pub struct CreateUserReq {
     pub username: String,
     pub full_name: String,
     pub division_id: i64,
+    pub role: String,
     pub created_by: String,
 }
 

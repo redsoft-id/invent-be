@@ -20,7 +20,7 @@ pub async fn list_divisions(
     State(pool): State<SqlitePool>,
 ) -> Result<Json<Vec<DivisionSummary>>, AppError> {
     let rows = sqlx::query_as::<_, DivisionSummary>(
-        "SELECT division_id, code, name, is_active
+        "SELECT division_id, code, name, is_central, is_active
          FROM tr_divisions
          WHERE is_active = 1
          ORDER BY division_id",
@@ -50,8 +50,8 @@ pub async fn create_division(
 ) -> Result<(StatusCode, Json<Division>), AppError> {
     let now = now_str();
     let res = sqlx::query(
-        "INSERT INTO tr_divisions (code, name, is_active, created_by, created_at, updated_by, updated_at)
-         VALUES (?, ?, 1, ?, ?, ?, ?)",
+        "INSERT INTO tr_divisions (code, name, is_central, is_active, created_by, created_at, updated_by, updated_at)
+         VALUES (?, ?, 0, 1, ?, ?, ?, ?)",
     )
     .bind(&req.code)
     .bind(&req.name)
@@ -77,7 +77,7 @@ pub async fn list_users(
 ) -> Result<Json<Vec<UserSummary>>, AppError> {
     let rows = sqlx::query_as::<_, UserSummary>(
         "SELECT u.user_id, u.username, u.full_name, u.division_id,
-                d.name AS division_name, u.is_active
+                d.name AS division_name, u.role, u.is_active
          FROM tr_users u
          JOIN tr_divisions d ON d.division_id = u.division_id
          WHERE u.is_active = 1
@@ -95,7 +95,7 @@ pub async fn get_user(
 ) -> Result<Json<UserDetail>, AppError> {
     let user = sqlx::query_as::<_, UserDetail>(
         "SELECT u.user_id, u.username, u.full_name, u.division_id,
-                d.name AS division_name, u.is_active,
+                d.name AS division_name, u.role, u.is_active,
                 u.created_by, u.created_at, u.updated_by, u.updated_at
          FROM tr_users u
          JOIN tr_divisions d ON d.division_id = u.division_id
@@ -114,12 +114,13 @@ pub async fn create_user(
 ) -> Result<(StatusCode, Json<User>), AppError> {
     let now = now_str();
     let res = sqlx::query(
-        "INSERT INTO tr_users (username, full_name, division_id, is_active, created_by, created_at, updated_by, updated_at)
-         VALUES (?, ?, ?, 1, ?, ?, ?, ?)",
+        "INSERT INTO tr_users (username, full_name, division_id, role, is_active, created_by, created_at, updated_by, updated_at)
+         VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)",
     )
     .bind(&req.username)
     .bind(&req.full_name)
     .bind(req.division_id)
+    .bind(&req.role)
     .bind(&req.created_by)
     .bind(&now)
     .bind(&req.created_by)
