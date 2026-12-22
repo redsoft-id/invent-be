@@ -125,12 +125,11 @@ async fn fetch_transfer_with_details(
     pool: &SqlitePool,
     transfer_id: i64,
 ) -> Result<TransferWithDetails, AppError> {
-    let header = sqlx::query_as::<_, TransferHeader>(
-        "SELECT * FROM ttm_transfers WHERE transfer_id = ?",
-    )
-    .bind(transfer_id)
-    .fetch_one(pool)
-    .await?;
+    let header =
+        sqlx::query_as::<_, TransferHeader>("SELECT * FROM ttm_transfers WHERE transfer_id = ?")
+            .bind(transfer_id)
+            .fetch_one(pool)
+            .await?;
 
     let items = sqlx::query_as::<_, TransferDetail>(
         "SELECT
@@ -186,6 +185,9 @@ pub async fn stock_in(
     if req.items.is_empty() {
         return Err(AppError::BadRequest("At least one item is required".into()));
     }
+    if req.received_at.trim().is_empty() {
+        return Err(AppError::BadRequest("received_at is required".into()));
+    }
 
     let now = now_str();
     let transfer_no = generate_transfer_no();
@@ -193,14 +195,15 @@ pub async fn stock_in(
 
     let hdr_res = sqlx::query(
         "INSERT INTO ttm_transfers (
-            transfer_no, transfer_type, from_division_id, to_division_id, status,
+            transfer_no, ref_number, transfer_type, from_division_id, to_division_id, status,
             received_by, received_at, notes, created_by, created_at, updated_by, updated_at
-        ) VALUES (?, 'STOCK_IN', NULL, ?, 'COMPLETED', ?, ?, ?, ?, ?, ?, ?)",
+        ) VALUES (?, ?, 'STOCK_IN', NULL, ?, 'COMPLETED', ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&transfer_no)
+    .bind(&req.ref_number)
     .bind(req.to_division_id)
     .bind(&req.created_by)
-    .bind(&now)
+    .bind(&req.received_at)
     .bind(&req.notes)
     .bind(&req.created_by)
     .bind(&now)
@@ -239,7 +242,7 @@ pub async fn stock_in(
             "IN",
             line.qty,
             &req.created_by,
-            &now,
+            &req.received_at,
         )
         .await?;
     }
@@ -270,11 +273,12 @@ pub async fn send_transfer(
 
     let hdr_res = sqlx::query(
         "INSERT INTO ttm_transfers (
-            transfer_no, transfer_type, from_division_id, to_division_id, status,
+            transfer_no, ref_number, transfer_type, from_division_id, to_division_id, status,
             sent_by, sent_at, notes, created_by, created_at, updated_by, updated_at
-        ) VALUES (?, 'TRANSFER', ?, ?, 'SENT', ?, ?, ?, ?, ?, ?, ?)",
+        ) VALUES (?, ?, 'TRANSFER', ?, ?, 'SENT', ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&transfer_no)
+    .bind(&req.ref_number)
     .bind(req.from_division_id)
     .bind(req.to_division_id)
     .bind(&req.sent_by)
@@ -336,12 +340,11 @@ pub async fn receive_transfer(
     let now = now_str();
     let mut tx = pool.begin().await?;
 
-    let header = sqlx::query_as::<_, TransferHeader>(
-        "SELECT * FROM ttm_transfers WHERE transfer_id = ?",
-    )
-    .bind(transfer_id)
-    .fetch_one(&mut *tx)
-    .await?;
+    let header =
+        sqlx::query_as::<_, TransferHeader>("SELECT * FROM ttm_transfers WHERE transfer_id = ?")
+            .bind(transfer_id)
+            .fetch_one(&mut *tx)
+            .await?;
 
     if header.transfer_type != "TRANSFER" {
         return Err(AppError::BadRequest(
@@ -449,11 +452,12 @@ pub async fn consume_items(
 
     let hdr_res = sqlx::query(
         "INSERT INTO ttm_transfers (
-            transfer_no, transfer_type, from_division_id, to_division_id, status,
+            transfer_no, ref_number, transfer_type, from_division_id, to_division_id, status,
             sent_by, sent_at, notes, created_by, created_at, updated_by, updated_at
-        ) VALUES (?, 'CONSUME', ?, NULL, 'COMPLETED', ?, ?, ?, ?, ?, ?, ?)",
+        ) VALUES (?, ?, 'CONSUME', ?, NULL, 'COMPLETED', ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&transfer_no)
+    .bind(&req.ref_number)
     .bind(req.from_division_id)
     .bind(&req.created_by)
     .bind(&now)
@@ -514,12 +518,11 @@ pub async fn cancel_transfer(
     let now = now_str();
     let mut tx = pool.begin().await?;
 
-    let header = sqlx::query_as::<_, TransferHeader>(
-        "SELECT * FROM ttm_transfers WHERE transfer_id = ?",
-    )
-    .bind(transfer_id)
-    .fetch_one(&mut *tx)
-    .await?;
+    let header =
+        sqlx::query_as::<_, TransferHeader>("SELECT * FROM ttm_transfers WHERE transfer_id = ?")
+            .bind(transfer_id)
+            .fetch_one(&mut *tx)
+            .await?;
 
     if header.transfer_type != "TRANSFER" || header.status != "SENT" {
         return Err(AppError::BadRequest(

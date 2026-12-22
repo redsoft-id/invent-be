@@ -4,11 +4,45 @@ mod handlers;
 mod models;
 
 use axum::{
+    body::{to_bytes, Body},
+    extract::Request,
+    http::StatusCode,
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Router,
 };
 use handlers::{master, transfers};
 use std::env;
+
+async fn log_request(request: Request, next: Next) -> Response {
+    let (parts, body) = request.into_parts();
+    let method = parts.method.clone();
+    let uri = parts.uri.clone();
+    let body = match to_bytes(body, 2 * 1024 * 1024).await {
+        Ok(body) => body,
+        Err(error) => {
+            eprintln!(
+                "Failed to read request body for {} {}: {}",
+                method, uri, error
+            );
+            return (StatusCode::BAD_REQUEST, "Unable to read request body").into_response();
+        }
+    };
+
+    if body.is_empty() {
+        println!("API called: {} {} params=<none>", method, uri);
+    } else {
+        println!(
+            "API called: {} {} params={}",
+            method,
+            uri,
+            String::from_utf8_lossy(&body)
+        );
+    }
+
+    next.run(Request::from_parts(parts, Body::from(body))).await
+}
 
 #[tokio::main]
 async fn main() {
@@ -16,8 +50,7 @@ async fn main() {
 
     let database_url =
         env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite:inventory.db".to_string());
-    let server_addr =
-        env::var("SERVER_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".to_string());
+    let server_addr = env::var("SERVER_ADDR").unwrap_or_else(|_| "127.0.0.1:3000".to_string());
 
     let pool = db::init_pool(&database_url)
         .await
@@ -25,7 +58,10 @@ async fn main() {
 
     let app = Router::new()
         // Master routes (tr_)
-        .route("/divisions", get(master::list_divisions).post(master::create_division))
+        .route(
+            "/divisions",
+            get(master::list_divisions).post(master::create_division),
+        )
         .route("/divisions/{id}", get(master::get_division))
         .route("/users", get(master::list_users).post(master::create_user))
         .route("/users/{id}", get(master::get_user))
@@ -42,7 +78,8 @@ async fn main() {
         // Stock & Movement audit routes (tt_)
         .route("/inventory", get(master::get_inventory))
         .route("/movements", get(master::get_movements))
-        .with_state(pool);
+        .with_state(pool)
+        .layer(middleware::from_fn(log_request));
 
     let listener = tokio::net::TcpListener::bind(&server_addr)
         .await

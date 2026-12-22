@@ -45,6 +45,7 @@ pub struct User {
     pub username: String,
     pub full_name: String,
     pub division_id: i64,
+    pub email: Option<String>,
     pub role: String,
     pub is_active: bool,
     pub created_by: String,
@@ -60,6 +61,7 @@ pub struct UserSummary {
     pub full_name: String,
     pub division_id: i64,
     pub division_name: String,
+    pub email: Option<String>,
     pub role: String,
     pub is_active: bool,
 }
@@ -71,6 +73,7 @@ pub struct UserDetail {
     pub full_name: String,
     pub division_id: i64,
     pub division_name: String,
+    pub email: Option<String>,
     pub role: String,
     pub is_active: bool,
     pub created_by: String,
@@ -126,6 +129,7 @@ pub struct CreateItemReq {
 pub struct TransferHeader {
     pub transfer_id: i64,
     pub transfer_no: String,
+    pub ref_number: Option<String>,
     pub transfer_type: String,
     pub from_division_id: Option<i64>,
     pub to_division_id: Option<i64>,
@@ -176,6 +180,8 @@ pub struct TransferLineInput {
 #[derive(Debug, Deserialize)]
 pub struct StockInReq {
     pub to_division_id: i64,
+    pub received_at: String,
+    pub ref_number: Option<String>,
     pub notes: Option<String>,
     pub created_by: String,
     pub items: Vec<TransferLineInput>,
@@ -185,6 +191,7 @@ pub struct StockInReq {
 pub struct SendTransferReq {
     pub from_division_id: i64,
     pub to_division_id: i64,
+    pub ref_number: Option<String>,
     pub notes: Option<String>,
     pub sent_by: String,
     pub items: Vec<TransferLineInput>,
@@ -206,6 +213,7 @@ pub struct ReceiveTransferReq {
 #[derive(Debug, Deserialize)]
 pub struct ConsumeReq {
     pub from_division_id: i64,
+    pub ref_number: Option<String>,
     pub notes: Option<String>,
     pub created_by: String,
     pub items: Vec<TransferLineInput>,

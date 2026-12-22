@@ -77,7 +77,7 @@ pub async fn list_users(
 ) -> Result<Json<Vec<UserSummary>>, AppError> {
     let rows = sqlx::query_as::<_, UserSummary>(
         "SELECT u.user_id, u.username, u.full_name, u.division_id,
-                d.name AS division_name, u.role, u.is_active
+                d.name AS division_name, u.email, u.role, u.is_active
          FROM tr_users u
          JOIN tr_divisions d ON d.division_id = u.division_id
          WHERE u.is_active = 1
@@ -95,7 +95,7 @@ pub async fn get_user(
 ) -> Result<Json<UserDetail>, AppError> {
     let user = sqlx::query_as::<_, UserDetail>(
         "SELECT u.user_id, u.username, u.full_name, u.division_id,
-                d.name AS division_name, u.role, u.is_active,
+                d.name AS division_name, u.email, u.role, u.is_active,
                 u.created_by, u.created_at, u.updated_by, u.updated_at
          FROM tr_users u
          JOIN tr_divisions d ON d.division_id = u.division_id

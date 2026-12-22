@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS tr_users (
     created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_by  VARCHAR(50)  NOT NULL,
     updated_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    email       VARCHAR(255),
     FOREIGN KEY (division_id) REFERENCES tr_divisions(division_id)
 );
 
@@ -43,6 +44,7 @@ CREATE TABLE IF NOT EXISTS tr_items (
 CREATE TABLE IF NOT EXISTS ttm_transfers (
     transfer_id      INTEGER PRIMARY KEY AUTOINCREMENT,
     transfer_no      VARCHAR(30) NOT NULL UNIQUE,
+    ref_number       VARCHAR(64) NULL,
     transfer_type    VARCHAR(20) NOT NULL CHECK (transfer_type IN ('STOCK_IN', 'TRANSFER', 'CONSUME')),
     from_division_id INTEGER     NULL,
     to_division_id   INTEGER     NULL,
