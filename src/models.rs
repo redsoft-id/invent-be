@@ -166,6 +166,26 @@ pub struct TransferWithDetails {
     pub items: Vec<TransferDetail>,
 }
 
+#[derive(Debug, Serialize)]
+pub struct QueryTransferItem {
+    pub item_id: i64,
+    pub qty_sent: f64,
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct QueryTransfer {
+    pub transfer_id: i64,
+    pub ref_number: Option<String>,
+    pub status: String,
+    pub sent_at: Option<String>,
+    pub notes: Option<String>,
+    pub from_division_id: Option<i64>,
+    pub to_division_id: Option<i64>,
+    pub created_by: String,
+    pub items: Vec<QueryTransferItem>,
+}
+
 // ============================================================================
 // 3. TRANSACTION REQUEST PAYLOADS
 // ============================================================================
@@ -195,6 +215,14 @@ pub struct SendTransferReq {
     pub notes: Option<String>,
     pub sent_by: String,
     pub items: Vec<TransferLineInput>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TransferFilter {
+    pub status: Option<String>,
+    pub to_division_id: Option<i64>,
+    pub from_division_id: Option<i64>,
+    pub limit: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -233,6 +261,32 @@ pub struct CancelTransferReq {
 pub struct InventoryFilter {
     pub division_id: Option<i64>,
     pub item_id: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct StockBalanceFilter {
+    pub division_id: Option<i64>,
+    #[serde(default)]
+    pub only_in_transit: bool,
+    #[serde(default)]
+    pub include_zero: bool,
+    pub search: Option<String>,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+pub struct StockBalance {
+    pub division_id: i64,
+    pub item_id: i64,
+    pub qty_on_hand: f64,
+    pub qty_intransit_in: f64,
+    pub qty_intransit_out: f64,
+    pub division_code: String,
+    pub division_name: String,
+    pub is_central: bool,
+    pub sku: String,
+    pub item_name: String,
+    pub unit: String,
+    pub is_active: bool,
 }
 
 #[derive(Debug, Serialize, FromRow)]

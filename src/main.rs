@@ -12,7 +12,7 @@ use axum::{
     routing::{get, post},
     Router,
 };
-use handlers::{master, transfers};
+use handlers::{master, stock_movement_ledger, transfers};
 use std::env;
 
 async fn log_request(request: Request, next: Next) -> Response {
@@ -68,6 +68,7 @@ async fn main() {
         .route("/items", get(master::list_items).post(master::create_item))
         .route("/items/{id}", get(master::get_item))
         // Transaction routes (ttm_ & ttd_)
+        .route("/qtransfers", get(transfers::list_query_transfers))
         .route("/transfers", get(transfers::list_transfers))
         .route("/transfers/{id}", get(transfers::get_transfer))
         .route("/transfers/stock-in", post(transfers::stock_in))
@@ -76,8 +77,13 @@ async fn main() {
         .route("/transfers/{id}/cancel", post(transfers::cancel_transfer))
         .route("/transfers/consume", post(transfers::consume_items))
         // Stock & Movement audit routes (tt_)
+        .route("/stock-balance", get(master::get_stock_balance))
         .route("/inventory", get(master::get_inventory))
         .route("/movements", get(master::get_movements))
+        .route(
+            "/stock-movement-ledger",
+            get(stock_movement_ledger::list_stock_movement_ledger),
+        )
         .with_state(pool)
         .layer(middleware::from_fn(log_request));
 
@@ -95,14 +101,17 @@ async fn main() {
         ("GET, POST", "/items"),
         ("GET", "/items/{id}"),
         ("GET", "/transfers"),
+        ("GET", "/qtransfers"),
         ("GET", "/transfers/{id}"),
         ("POST", "/transfers/stock-in"),
         ("POST", "/transfers/send"),
         ("POST", "/transfers/{id}/receive"),
         ("POST", "/transfers/{id}/cancel"),
         ("POST", "/transfers/consume"),
+        ("GET", "/stock-balance?division_id={id}"),
         ("GET", "/inventory"),
         ("GET", "/movements"),
+        ("GET", "/stock-movement-ledger"),
     ] {
         println!("  {} {}", method, path);
     }

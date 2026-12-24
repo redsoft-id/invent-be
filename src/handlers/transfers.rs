@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     Json,
 };
@@ -10,7 +10,8 @@ use crate::{
     error::AppError,
     models::{
         now_str, CancelTransferReq, ConsumeReq, ReceiveTransferReq, SendTransferReq, StockInReq,
-        TransferDetail, TransferHeader, TransferWithDetails,
+        QueryTransfer, QueryTransferItem, TransferDetail, TransferFilter, TransferHeader,
+        TransferWithDetails,
     },
 };
 
@@ -18,6 +19,21 @@ use crate::{
 struct InvRow {
     inventory_id: i64,
     qty_on_hand: f64,
+}
+
+#[derive(FromRow)]
+struct QueryTransferRow {
+    transfer_id: i64,
+    ref_number: Option<String>,
+    status: String,
+    sent_at: Option<String>,
+    notes: Option<String>,
+    from_division_id: Option<i64>,
+    to_division_id: Option<i64>,
+    created_by: String,
+    item_id: Option<i64>,
+    qty_sent: Option<f64>,
+    item_notes: Option<String>,
 }
 
 /// Atomically updates `tt_inventory.qty_on_hand` and appends a ledger row in `tt_movement`.
@@ -158,14 +174,113 @@ async fn fetch_transfer_with_details(
 
 pub async fn list_transfers(
     State(pool): State<SqlitePool>,
+    Query(filter): Query<TransferFilter>,
 ) -> Result<Json<Vec<TransferHeader>>, AppError> {
+    let limit = match filter.limit {
+        Some(limit) if limit > 0 => limit,
+        Some(_) => {
+            return Err(AppError::BadRequest(
+                "limit must be a positive integer".into(),
+            ));
+        }
+        None => 100,
+    };
+
     let rows = sqlx::query_as::<_, TransferHeader>(
-        "SELECT * FROM ttm_transfers ORDER BY transfer_id DESC",
+        "SELECT * FROM ttm_transfers
+         WHERE (?1 IS NULL OR status = ?1)
+           AND (?2 IS NULL OR to_division_id = ?2)
+           AND (?3 IS NULL OR from_division_id = ?3)
+         ORDER BY transfer_id DESC
+         LIMIT ?4",
     )
+    .bind(&filter.status)
+    .bind(filter.to_division_id)
+    .bind(filter.from_division_id)
+    .bind(limit)
     .fetch_all(&pool)
     .await?;
 
     Ok(Json(rows))
+}
+
+pub async fn list_query_transfers(
+    State(pool): State<SqlitePool>,
+    Query(filter): Query<TransferFilter>,
+) -> Result<Json<Vec<QueryTransfer>>, AppError> {
+    let limit = match filter.limit {
+        Some(limit) if limit > 0 => limit,
+        Some(_) => {
+            return Err(AppError::BadRequest(
+                "limit must be a positive integer".into(),
+            ));
+        }
+        None => 100,
+    };
+
+    let rows = sqlx::query_as::<_, QueryTransferRow>(
+        "WITH filtered_transfers AS (
+            SELECT *
+            FROM ttm_transfers
+            WHERE (?1 IS NULL OR status = ?1)
+              AND (?2 IS NULL OR to_division_id = ?2)
+              AND (?3 IS NULL OR from_division_id = ?3)
+            ORDER BY transfer_id DESC
+            LIMIT ?4
+         )
+         SELECT
+            t.transfer_id,
+            t.ref_number,
+            t.status,
+            t.sent_at,
+            t.notes,
+            t.from_division_id,
+            t.to_division_id,
+            t.created_by,
+            d.item_id,
+            CAST(d.qty_sent AS REAL) AS qty_sent,
+            d.notes AS item_notes
+         FROM filtered_transfers t
+         LEFT JOIN ttd_transfers d ON d.transfer_id = t.transfer_id
+         ORDER BY t.transfer_id DESC, d.transfer_detail_id",
+    )
+    .bind(&filter.status)
+    .bind(filter.to_division_id)
+    .bind(filter.from_division_id)
+    .bind(limit)
+    .fetch_all(&pool)
+    .await?;
+
+    let mut transfers: Vec<QueryTransfer> = Vec::new();
+    for row in rows {
+        if transfers.last().map(|transfer| transfer.transfer_id) != Some(row.transfer_id) {
+            transfers.push(QueryTransfer {
+                transfer_id: row.transfer_id,
+                ref_number: row.ref_number,
+                status: row.status,
+                sent_at: row.sent_at,
+                notes: row.notes,
+                from_division_id: row.from_division_id,
+                to_division_id: row.to_division_id,
+                created_by: row.created_by,
+                items: Vec::new(),
+            });
+        }
+
+        if let (Some(item_id), Some(qty_sent)) = (row.item_id, row.qty_sent) {
+            transfers
+                .last_mut()
+                .expect("transfer row was just inserted or matched")
+                .items
+                .push(QueryTransferItem {
+                    item_id,
+                    qty_sent,
+                    notes: row.item_notes,
+                });
+        }
+    }
+
+    Ok(Json(transfers))
 }
 
 pub async fn get_transfer(
