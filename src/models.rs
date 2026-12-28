@@ -186,6 +186,25 @@ pub struct QueryTransfer {
     pub items: Vec<QueryTransferItem>,
 }
 
+#[derive(Debug, Serialize)]
+pub struct StockInItem {
+    pub item_id: i64,
+    pub qty: f64,
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct StockIn {
+    pub stock_in_id: i64,
+    pub ref_number: Option<String>,
+    pub status: String,
+    pub received_at: Option<String>,
+    pub notes: Option<String>,
+    pub created_by: String,
+    pub to_division_id: Option<i64>,
+    pub items: Vec<StockInItem>,
+}
+
 // ============================================================================
 // 3. TRANSACTION REQUEST PAYLOADS
 // ============================================================================

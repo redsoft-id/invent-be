@@ -9,9 +9,9 @@ use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
 use crate::{
     error::AppError,
     models::{
-        now_str, CancelTransferReq, ConsumeReq, ReceiveTransferReq, SendTransferReq, StockInReq,
-        QueryTransfer, QueryTransferItem, TransferDetail, TransferFilter, TransferHeader,
-        TransferWithDetails,
+        now_str, CancelTransferReq, ConsumeReq, QueryTransfer, QueryTransferItem,
+        ReceiveTransferReq, SendTransferReq, StockIn, StockInItem, StockInReq, TransferDetail,
+        TransferFilter, TransferHeader, TransferWithDetails,
     },
 };
 
@@ -33,6 +33,20 @@ struct QueryTransferRow {
     created_by: String,
     item_id: Option<i64>,
     qty_sent: Option<f64>,
+    item_notes: Option<String>,
+}
+
+#[derive(FromRow)]
+struct StockInRow {
+    stock_in_id: i64,
+    ref_number: Option<String>,
+    status: String,
+    received_at: Option<String>,
+    notes: Option<String>,
+    created_by: String,
+    to_division_id: Option<i64>,
+    item_id: Option<i64>,
+    qty: Option<f64>,
     item_notes: Option<String>,
 }
 
@@ -202,6 +216,78 @@ pub async fn list_transfers(
     .await?;
 
     Ok(Json(rows))
+}
+
+pub async fn list_stock_in(
+    State(pool): State<SqlitePool>,
+    Query(filter): Query<TransferFilter>,
+) -> Result<Json<Vec<StockIn>>, AppError> {
+    let limit = match filter.limit {
+        Some(limit) if limit > 0 => limit,
+        Some(_) => {
+            return Err(AppError::BadRequest(
+                "limit must be a positive integer".into(),
+            ));
+        }
+        None => 100,
+    };
+
+    let rows = sqlx::query_as::<_, StockInRow>(
+        "WITH filtered_stock_ins AS (
+            SELECT transfer_id, ref_number, status, received_at, notes, created_by, to_division_id
+            FROM ttm_transfers
+            WHERE transfer_type = 'STOCK_IN'
+            ORDER BY transfer_id DESC
+            LIMIT ?
+         )
+         SELECT
+            t.transfer_id AS stock_in_id,
+            t.ref_number,
+            t.status,
+            strftime('%Y-%m-%d', t.received_at) AS received_at,
+            t.notes,
+            t.created_by,
+            t.to_division_id,
+            d.item_id,
+            COALESCE(CAST(d.qty_received AS REAL), CAST(d.qty_sent AS REAL)) AS qty,
+            d.notes AS item_notes
+         FROM filtered_stock_ins t
+         LEFT JOIN ttd_transfers d ON d.transfer_id = t.transfer_id
+         ORDER BY t.transfer_id DESC, d.transfer_detail_id",
+    )
+    .bind(limit)
+    .fetch_all(&pool)
+    .await?;
+
+    let mut stock_ins: Vec<StockIn> = Vec::new();
+    for row in rows {
+        if stock_ins.last().map(|stock_in| stock_in.stock_in_id) != Some(row.stock_in_id) {
+            stock_ins.push(StockIn {
+                stock_in_id: row.stock_in_id,
+                ref_number: row.ref_number,
+                status: row.status,
+                received_at: row.received_at,
+                notes: row.notes,
+                created_by: row.created_by,
+                to_division_id: row.to_division_id,
+                items: Vec::new(),
+            });
+        }
+
+        if let (Some(item_id), Some(qty)) = (row.item_id, row.qty) {
+            stock_ins
+                .last_mut()
+                .expect("stock-in row was just inserted or matched")
+                .items
+                .push(StockInItem {
+                    item_id,
+                    qty,
+                    notes: row.item_notes,
+                });
+        }
+    }
+
+    Ok(Json(stock_ins))
 }
 
 pub async fn list_query_transfers(
@@ -699,4 +785,82 @@ pub async fn cancel_transfer(
     tx.commit().await?;
     let result = fetch_transfer_with_details(&pool, transfer_id).await?;
     Ok(Json(result))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::list_stock_in;
+    use crate::models::TransferFilter;
+    use axum::extract::{Query, State};
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    #[tokio::test]
+    async fn lists_limited_stock_ins_with_grouped_items() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        sqlx::raw_sql(
+            "CREATE TABLE ttm_transfers (
+                transfer_id INTEGER PRIMARY KEY,
+                transfer_type TEXT NOT NULL,
+                ref_number TEXT,
+                status TEXT NOT NULL,
+                received_at TEXT,
+                notes TEXT,
+                created_by TEXT NOT NULL,
+                to_division_id INTEGER
+             );
+             CREATE TABLE ttd_transfers (
+                transfer_detail_id INTEGER PRIMARY KEY,
+                transfer_id INTEGER NOT NULL,
+                item_id INTEGER NOT NULL,
+                qty_sent REAL NOT NULL,
+                qty_received REAL,
+                notes TEXT
+             );
+             INSERT INTO ttm_transfers VALUES
+                (1, 'STOCK_IN', 'RCV-OLD', 'COMPLETED', '2026-12-23', NULL, 'Jane Doe', 1),
+                (2, 'STOCK_IN', 'RCV-001', 'COMPLETED', '2026-12-24 09:30:00', 'Supplier A', 'Jane Doe', 1),
+                (3, 'TRANSFER', 'TRF-001', 'RECEIVED', '2026-12-24', NULL, 'Jane Doe', 1);
+             INSERT INTO ttd_transfers VALUES
+                (1, 2, 42, 10, 10, 'Optional item note'),
+                (2, 2, 43, 3, NULL, NULL),
+                (3, 1, 44, 1, 1, NULL);",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let response = list_stock_in(
+            State(pool.clone()),
+            Query(TransferFilter {
+                status: None,
+                to_division_id: None,
+                from_division_id: None,
+                limit: Some(1),
+            }),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(response.0.len(), 1);
+        let stock_in = &response.0[0];
+        assert_eq!(stock_in.stock_in_id, 2);
+        assert_eq!(stock_in.ref_number.as_deref(), Some("RCV-001"));
+        assert_eq!(stock_in.received_at.as_deref(), Some("2026-12-24"));
+        assert_eq!(stock_in.to_division_id, Some(1));
+        assert_eq!(stock_in.items.len(), 2);
+        assert_eq!(stock_in.items[0].item_id, 42);
+        assert_eq!(stock_in.items[0].qty, 10.0);
+        assert_eq!(
+            stock_in.items[0].notes.as_deref(),
+            Some("Optional item note")
+        );
+        assert_eq!(stock_in.items[1].item_id, 43);
+        assert_eq!(stock_in.items[1].qty, 3.0);
+
+        pool.close().await;
+    }
 }

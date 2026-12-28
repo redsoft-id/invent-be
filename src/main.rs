@@ -71,7 +71,10 @@ async fn main() {
         .route("/qtransfers", get(transfers::list_query_transfers))
         .route("/transfers", get(transfers::list_transfers))
         .route("/transfers/{id}", get(transfers::get_transfer))
-        .route("/transfers/stock-in", post(transfers::stock_in))
+        .route(
+            "/transfers/stock-in",
+            get(transfers::list_stock_in).post(transfers::stock_in),
+        )
         .route("/transfers/send", post(transfers::send_transfer))
         .route("/transfers/{id}/receive", post(transfers::receive_transfer))
         .route("/transfers/{id}/cancel", post(transfers::cancel_transfer))
@@ -103,7 +106,7 @@ async fn main() {
         ("GET", "/transfers"),
         ("GET", "/qtransfers"),
         ("GET", "/transfers/{id}"),
-        ("POST", "/transfers/stock-in"),
+        ("GET, POST", "/transfers/stock-in"),
         ("POST", "/transfers/send"),
         ("POST", "/transfers/{id}/receive"),
         ("POST", "/transfers/{id}/cancel"),
