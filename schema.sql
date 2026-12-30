@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS ttm_transfers (
     transfer_type    VARCHAR(20) NOT NULL CHECK (transfer_type IN ('STOCK_IN', 'TRANSFER', 'CONSUME')),
     from_division_id INTEGER     NULL,
     to_division_id   INTEGER     NULL,
-    status           VARCHAR(20) NOT NULL CHECK (status IN ('DRAFT', 'SENT', 'RECEIVED', 'COMPLETED', 'CANCELLED')),
+    status           VARCHAR(20) NOT NULL CHECK (status IN ('DRAFT', 'PENDING', 'SENT', 'RECEIVED', 'COMPLETED', 'CANCELLED')),
     sent_by          VARCHAR(50) NULL,
     sent_at          TIMESTAMP   NULL,
     received_by      VARCHAR(50) NULL,

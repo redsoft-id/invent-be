@@ -12,7 +12,7 @@ use axum::{
     routing::{get, post},
     Router,
 };
-use handlers::{master, stock_movement_ledger, transfers};
+use handlers::{dashboard, master, stock_movement_ledger, trans_transfer, transfers};
 use std::env;
 
 async fn log_request(request: Request, next: Next) -> Response {
@@ -57,6 +57,7 @@ async fn main() {
         .expect("Failed to initialize SQLite database pool");
 
     let app = Router::new()
+        .route("/dashboard", get(dashboard::get_dashboard))
         // Master routes (tr_)
         .route(
             "/divisions",
@@ -75,9 +76,15 @@ async fn main() {
             "/transfers/stock-in",
             get(transfers::list_stock_in).post(transfers::stock_in),
         )
-        .route("/transfers/send", post(transfers::send_transfer))
-        .route("/transfers/{id}/receive", post(transfers::receive_transfer))
-        .route("/transfers/{id}/cancel", post(transfers::cancel_transfer))
+        .route("/transfers/send", post(trans_transfer::send_transfer))
+        .route(
+            "/transfers/{id}/receive",
+            post(trans_transfer::receive_transfer),
+        )
+        .route(
+            "/transfers/{id}/cancel",
+            post(trans_transfer::cancel_transfer),
+        )
         .route("/transfers/consume", post(transfers::consume_items))
         // Stock & Movement audit routes (tt_)
         .route("/stock-balance", get(master::get_stock_balance))
@@ -97,6 +104,7 @@ async fn main() {
     println!("Office Inventory API listening on http://{}", server_addr);
     println!("Available endpoints:");
     for (method, path) in [
+        ("GET", "/dashboard?role={role}&division_id={id}"),
         ("GET, POST", "/divisions"),
         ("GET", "/divisions/{id}"),
         ("GET, POST", "/users"),
